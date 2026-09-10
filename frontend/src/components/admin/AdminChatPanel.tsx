@@ -1,6 +1,13 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
-import { Send, User, Trash2, AlertTriangle } from "lucide-react";
+import {
+  Send,
+  User,
+  Trash2,
+  AlertTriangle,
+  Image as ImageIcon,
+  X,
+} from "lucide-react";
 import api from "../../services/api";
 
 interface Message {
@@ -23,6 +30,13 @@ export default function AdminChatPanel({
   const [inputMessage, setInputMessage] = useState("");
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [studentAvatar, setStudentAvatar] = useState<string | null>(null);
+
+  // Novos estados para controle de imagem
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [modalImageSrc, setModalImageSrc] = useState<string>("");
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const socketRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -39,14 +53,12 @@ export default function AdminChatPanel({
     const SOCKET_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
     socketRef.current = io(SOCKET_URL);
 
-    // O admin entra na sua própria sala e também pode sincronizar com o aluno ativo
     if (currentAdminId) {
       socketRef.current.emit("join_room", currentAdminId);
     }
 
     socketRef.current.on("receive_message", (data: Message) => {
       setMessages((prev) => {
-        // Verifica se a mensagem pertence à conversa com o aluno atual (evita misturar chats)
         const belongsToCurrentChat =
           String(data.sender_id) === String(studentId) ||
           String(data.receiver_id) === String(studentId);
@@ -68,7 +80,7 @@ export default function AdminChatPanel({
     return () => {
       socketRef.current.disconnect();
     };
-  }, [currentAdminId, studentId]); // <-- Adicionado studentId aqui para reconectar/sincronizar ao trocar de aluno
+  }, [currentAdminId, studentId]);
 
   useEffect(() => {
     if (!studentId || !currentAdminId) return;
@@ -102,21 +114,45 @@ export default function AdminChatPanel({
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, selectedImage]);
+
+  // Função para lidar com a seleção de imagens
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("A imagem é muito grande. O limite máximo é de 5MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setSelectedImage(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputMessage.trim() || !studentId) return;
+    if ((!inputMessage.trim() && !selectedImage) || !studentId) return;
+
+    // Se houver imagem selecionada, enviamos ela no conteúdo (como string Base64)
+    // Caso contrário, enviamos o texto digitado
+    const contentToSend = selectedImage || inputMessage.trim();
 
     const messageData = {
       sender_id: Number(currentAdminId),
       receiver_id: Number(studentId),
-      content: inputMessage.trim(),
+      content: contentToSend,
     };
 
     socketRef.current?.emit("send_message", messageData);
     setMessages((prev) => [...prev, messageData]);
+
     setInputMessage("");
+    setSelectedImage(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleClearHistory = async () => {
@@ -145,9 +181,20 @@ export default function AdminChatPanel({
     return parts[0].substring(0, 2).toUpperCase();
   };
 
+  // Verifica se a string da mensagem é uma imagem (Base64 ou URL de imagem)
+  const isImageContent = (content: string) => {
+    if (!content) return false;
+    return (
+      content.startsWith("data:image/") ||
+      content.match(/\.(jpeg|jpg|gif|png|webp)$/i) !== null ||
+      (content.startsWith("http") &&
+        (content.includes("image") || content.includes("uploads")))
+    );
+  };
+
   return (
     <div className="flex flex-col h-full bg-surface border border-edge rounded-3xl overflow-hidden relative w-full">
-      {/* Modal de Confirmação Customizado Estilizado */}
+      {/* Modal de Confirmação Customizado */}
       {isConfirmOpen && (
         <div className="absolute inset-0 bg-black/50 z-20 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-xl p-5 shadow-2xl border border-gray-100 w-full max-w-xs text-center space-y-4">
@@ -183,7 +230,28 @@ export default function AdminChatPanel({
         </div>
       )}
 
-      {/* Header do Chat com Avatar Dinâmico */}
+      {/* Modal de Zoom/Visualização de Imagem em Tela Cheia */}
+      {isImageModalOpen && (
+        <div
+          className="absolute inset-0 bg-black/80 z-30 flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setIsImageModalOpen(false)}
+        >
+          <button
+            type="button"
+            className="absolute top-4 right-4 text-white bg-black/50 p-2 rounded-full hover:bg-black/80 transition-colors cursor-pointer"
+            onClick={() => setIsImageModalOpen(false)}
+          >
+            <X size={20} />
+          </button>
+          <img
+            src={modalImageSrc}
+            alt="Visualização ampliada"
+            className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
+          />
+        </div>
+      )}
+
+      {/* Header do Chat */}
       <div className="p-3 sm:p-4 border-b border-edge bg-surface-2 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden bg-brand/20 text-brand flex items-center justify-center font-bold text-xs shrink-0 border border-edge">
@@ -210,7 +278,6 @@ export default function AdminChatPanel({
           </div>
         </div>
 
-        {/* Botão de Lixeira para o Admin */}
         <button
           type="button"
           onClick={() => setIsConfirmOpen(true)}
@@ -230,6 +297,7 @@ export default function AdminChatPanel({
         ) : (
           messages.map((msg, index) => {
             const isMe = String(msg.sender_id) === String(currentAdminId);
+            const isImage = isImageContent(msg.content);
 
             return (
               <div
@@ -243,7 +311,19 @@ export default function AdminChatPanel({
                       : "bg-surface-2 text-fg-primary border border-edge rounded-bl-none shadow-sm"
                   }`}
                 >
-                  {msg.content}
+                  {isImage ? (
+                    <img
+                      src={msg.content}
+                      alt="Enviada no chat"
+                      className="max-w-full rounded-lg max-h-60 object-cover cursor-pointer hover:opacity-95 transition-opacity"
+                      onClick={() => {
+                        setModalImageSrc(msg.content);
+                        setIsImageModalOpen(true);
+                      }}
+                    />
+                  ) : (
+                    msg.content
+                  )}
                 </div>
               </div>
             );
@@ -252,18 +332,68 @@ export default function AdminChatPanel({
         <div ref={scrollRef} />
       </div>
 
+      {/* Pré-visualização da Imagem Selecionada Antes de Enviar */}
+      {selectedImage && (
+        <div className="px-3 py-2 bg-surface-2 border-t border-edge flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <img
+              src={selectedImage}
+              alt="Pré-visualização"
+              className="w-12 h-12 object-cover rounded-lg border border-edge"
+            />
+            <span className="text-xs text-fg-muted truncate max-w-[200px]">
+              Imagem pronta para envio
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedImage(null);
+              if (fileInputRef.current) fileInputRef.current.value = "";
+            }}
+            className="text-fg-muted hover:text-red-500 p-1 cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
       {/* Formulário de Envio */}
       <form
         onSubmit={handleSendMessage}
-        className="p-2.5 sm:p-3 bg-surface-2 border-t border-edge flex gap-2 shrink-0"
+        className="p-2.5 sm:p-3 bg-surface-2 border-t border-edge flex items-center gap-2 shrink-0"
       >
+        {/* Input de arquivo oculto */}
+        <input
+          type="file"
+          accept="image/*"
+          ref={fileInputRef}
+          onChange={handleImageSelect}
+          className="hidden"
+        />
+
+        {/* Botão para disparar o seletor de imagens */}
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          title="Enviar imagem"
+          className="text-fg-muted hover:text-brand p-2 rounded-xl transition-colors cursor-pointer shrink-0"
+        >
+          <ImageIcon size={20} />
+        </button>
+
         <input
           type="text"
           value={inputMessage}
           onChange={(e) => setInputMessage(e.target.value)}
-          placeholder="Digite sua resposta..."
+          placeholder={
+            selectedImage
+              ? "Adicionar legenda ou enviar..."
+              : "Digite sua resposta..."
+          }
           className="flex-1 bg-surface border border-edge rounded-xl px-3 py-2.5 text-xs text-fg-primary focus:outline-none focus:border-brand min-w-0"
         />
+
         <button
           type="submit"
           className="bg-brand hover:opacity-90 text-white px-3.5 sm:px-4 py-2.5 rounded-xl flex items-center justify-center transition-opacity cursor-pointer shrink-0"
