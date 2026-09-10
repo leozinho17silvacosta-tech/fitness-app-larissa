@@ -45,7 +45,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLoading(true);
     try {
       // Utilizando a instância centralizada 'api'
-      const response = await api.post("/auth/login", { email, password });
+      const response = await api.post("/api/auth/login", { email, password });
       const data = response.data;
 
       setUser(data.user);
@@ -72,7 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLoading(true);
     try {
       // Utilizando a instância centralizada 'api'
-      const response = await api.post("/auth/register", {
+      const response = await api.post("/api/auth/register", {
         name,
         email,
         password,
