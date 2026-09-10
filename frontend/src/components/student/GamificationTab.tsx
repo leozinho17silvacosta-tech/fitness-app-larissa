@@ -42,7 +42,7 @@ export default function GamificationTab() {
   const fetchStudentGamificationData = async () => {
     try {
       // Usando a instância centralizada 'api' (a baseURL e o token já vão automaticamente)
-      const response = await api.get(`/workouts/${user.id}`);
+      const response = await api.get(`/api/workouts/${user.id}`);
 
       const workouts: Workout[] = response.data || [];
       const completed = workouts.filter((w) => w.completed).length;
