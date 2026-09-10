@@ -74,7 +74,7 @@ export default function StudentProfile() {
   const fetchProfile = async () => {
     try {
       setLoading(true);
-      const res = await api.get("/auth/profile");
+      const res = await api.get("/api/auth/profile");
       setProfile({
         name: res.data.name || "",
         nickname: res.data.nickname || "",
@@ -119,7 +119,7 @@ export default function StudentProfile() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await api.put("/auth/profile", profile);
+      const res = await api.put("/api/auth/profile", profile);
       toast.success(res.data.message || "Atualizado com sucesso!");
       setIsEditing(false);
     } catch (err) {
