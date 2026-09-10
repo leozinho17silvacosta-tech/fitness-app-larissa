@@ -1,0 +1,95 @@
+@import "tailwindcss";
+@import url("https://fonts.googleapis.com/css2?family=Chewy&display=swap");
+
+@layer base {
+  /* ── Light mode (default) ── */
+  :root {
+    --bg-app: 248 250 252; /* Slate 50 */
+    --bg-surface: 255 255 255; /* Branco */
+    --bg-surface-2: 241 245 249; /* Slate 100 */
+    --fg-primary: 15 23 42; /* Slate 900 */
+    --fg-muted: 100 116 139; /* Slate 500 */
+    --edge: 226 232 240; /* Slate 200 */
+
+    /* Verde Militar / Esmeralda para o Light */
+    --brand: 16 185 129; /* Esmeralda */
+    --brand-hover: 5 150 105;
+  }
+
+  /* ── Dark mode ── */
+  .dark {
+    --bg-app: 10 15 13; /* #0a0f0d (Preto militar) */
+    --bg-surface: 18 26 21; /* #121a15 */
+    --bg-surface-2: 28 40 33; /* #1c2821 */
+    --fg-primary: 244 244 245; /* Zinc 100 */
+    --fg-muted: 138 154 134; /* #8a9a86 */
+    --edge: 39 56 47; /* #27382f */
+
+    /* Verde Militar Clássico para o Dark */
+    --brand: 85 107 47; /* #556b2f (Olive Drab) */
+    --brand-hover: 107 142 35;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: rgb(var(--bg-app));
+    color: rgb(var(--fg-primary));
+    font-family:
+      system-ui,
+      -apple-system,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition:
+      background-color 0.3s ease,
+      color 0.3s ease;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: rgb(var(--edge) / 0.2);
+  }
+
+  /* Barras de rolagem finas */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--edge) / 0.3) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: rgb(var(--edge) / 0.3);
+    border-radius: 2px;
+  }
+}
+
+/* Atalhos utilitários para usar no projeto se quiser */
+@utility bg-app {
+  background-color: rgb(var(--bg-app));
+}
+@utility bg-surface {
+  background-color: rgb(var(--bg-surface));
+}
+@utility bg-surface-2 {
+  background-color: rgb(var(--bg-surface-2));
+}
+@utility text-fg-primary {
+  color: rgb(var(--fg-primary));
+}
+@utility text-fg-muted {
+  color: rgb(var(--fg-muted));
+}
+@utility text-brand {
+  color: rgb(var(--brand));
+}
+@utility bg-brand {
+  background-color: rgb(var(--brand));
+}
+@utility border-edge {
+  border-color: rgb(var(--edge));
+}
