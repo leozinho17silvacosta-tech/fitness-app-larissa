@@ -1,6 +1,11 @@
 const { Pool } = require("pg");
 require("dotenv").config();
 
+if (!process.env.DATABASE_URL) {
+  console.error("ERRO CRÍTICO: A variável DATABASE_URL não está definida!");
+  process.exit(1);
+}
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
