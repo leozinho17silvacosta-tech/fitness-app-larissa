@@ -33,7 +33,8 @@ export default function FloatingChat({
   const socketRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const token = localStorage.getItem("@FitnessApp:token");
+  const token =
+    localStorage.getItem("token") || localStorage.getItem("@FitnessApp:token");
 
   // 1. Buscar histórico informando que o requesterType é 'user' (usando o axios customizado 'api')
   useEffect(() => {

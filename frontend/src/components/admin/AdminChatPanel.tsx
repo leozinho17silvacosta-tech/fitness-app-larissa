@@ -34,14 +34,25 @@ export default function AdminChatPanel({
   const parsedUser = userStored ? JSON.parse(userStored) : null;
   const currentAdminId = parsedUser?.id || 1;
 
+  // 1. Conexão Socket.io e Entrada na Sala do Aluno Selecionado
   useEffect(() => {
     const SOCKET_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
     socketRef.current = io(SOCKET_URL);
 
-    socketRef.current.emit("join_room", currentAdminId);
+    // O admin entra na sua própria sala e também pode sincronizar com o aluno ativo
+    if (currentAdminId) {
+      socketRef.current.emit("join_room", currentAdminId);
+    }
 
     socketRef.current.on("receive_message", (data: Message) => {
       setMessages((prev) => {
+        // Verifica se a mensagem pertence à conversa com o aluno atual (evita misturar chats)
+        const belongsToCurrentChat =
+          String(data.sender_id) === String(studentId) ||
+          String(data.receiver_id) === String(studentId);
+
+        if (!belongsToCurrentChat) return prev;
+
         const exists = prev.some(
           (msg) =>
             (msg.id && data.id && msg.id === data.id) ||
@@ -57,7 +68,7 @@ export default function AdminChatPanel({
     return () => {
       socketRef.current.disconnect();
     };
-  }, [currentAdminId]);
+  }, [currentAdminId, studentId]); // <-- Adicionado studentId aqui para reconectar/sincronizar ao trocar de aluno
 
   useEffect(() => {
     if (!studentId || !currentAdminId) return;
