@@ -76,7 +76,7 @@ export default function AdminDashboard() {
   const fetchStudents = async () => {
     try {
       // Utilizando a instância centralizada 'api'
-      const response = await api.get("/auth/students");
+      const response = await api.get("/api/auth/students");
       setStudents(response.data);
     } catch (err) {
       console.error("Erro ao buscar alunos:", err);
