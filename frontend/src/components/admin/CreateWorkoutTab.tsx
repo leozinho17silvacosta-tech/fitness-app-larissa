@@ -174,7 +174,7 @@ export default function CreateWorkoutTab({ students }: CreateWorkoutTabProps) {
 
     try {
       // Usando a instância centralizada 'api' (a baseURL e o token já vão automaticamente)
-      await api.post("/workouts", {
+      await api.post("/api/workouts", {
         student_id: selectedStudent,
         day: selectedDay,
         title,
