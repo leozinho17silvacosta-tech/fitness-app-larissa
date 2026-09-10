@@ -25,7 +25,7 @@ export default function CreateRoutineTab({ students }: CreateRoutineTabProps) {
 
     try {
       // Utilizando a instância centralizada 'api' (a baseURL e o token já são configurados automaticamente)
-      await api.post("/routines", {
+      await api.post("/api/routines", {
         studentId: selectedStudent,
         title: routineTitle,
         description: routineDescription,
