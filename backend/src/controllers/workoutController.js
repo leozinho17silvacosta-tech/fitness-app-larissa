@@ -1,5 +1,21 @@
 const db = require("../config/db");
 
+function getSaoPauloTimestampString(date = new Date()) {
+  const formatter = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+
+  const formatted = formatter.format(date).replace(" ", "T");
+  return `${formatted}-03:00`;
+}
+
 async function createWorkout(req, res) {
   const { student_id, day, title, description, exercises } = req.body;
   try {
@@ -28,6 +44,30 @@ async function getWorkouts(req, res) {
   }
 }
 
+async function getWorkoutHistory(req, res) {
+  const { student_id } = req.params;
+  try {
+    const history = await db.query(
+      `SELECT
+         id::text AS "historyId",
+         workout_id::text AS "workoutId",
+         day,
+         title,
+         description,
+         exercises,
+         completed_at AS "completedAt"
+       FROM workout_history
+       WHERE student_id = $1
+       ORDER BY completed_at DESC`,
+      [student_id],
+    );
+    res.json(history.rows);
+  } catch (error) {
+    console.error("Erro ao buscar histórico de treinos:", error);
+    res.status(500).json({ error: "Erro no servidor." });
+  }
+}
+
 async function completeWorkout(req, res) {
   const { id } = req.params;
   try {
@@ -35,7 +75,30 @@ async function completeWorkout(req, res) {
       "UPDATE workouts SET completed = NOT completed WHERE id = $1 RETURNING *",
       [id],
     );
-    res.json({ message: "Atualizado!", workout: updated.rows[0] });
+
+    if (updated.rows.length === 0) {
+      return res.status(404).json({ error: "Treino não encontrado." });
+    }
+
+    const workout = updated.rows[0];
+
+    if (workout.completed === true) {
+      await db.query(
+        `INSERT INTO workout_history (student_id, workout_id, day, title, description, exercises, completed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          workout.student_id,
+          workout.id,
+          workout.day || null,
+          workout.title,
+          workout.description || "",
+          JSON.stringify(workout.exercises || []),
+          getSaoPauloTimestampString(new Date()),
+        ],
+      );
+    }
+
+    res.json({ message: "Atualizado!", workout });
   } catch (error) {
     console.error("Erro ao completar treino:", error);
     res.status(500).json({ error: "Erro no servidor." });
@@ -107,11 +170,45 @@ async function updateWorkout(req, res) {
   }
 }
 
+async function deleteWorkoutHistory(req, res) {
+  const { history_id } = req.params;
+  try {
+    const existing = await db.query(
+      "SELECT id, student_id FROM workout_history WHERE id = $1",
+      [history_id],
+    );
+
+    if (existing.rows.length === 0) {
+      return res
+        .status(404)
+        .json({ error: "Registro de histórico não encontrado." });
+    }
+
+    const row = existing.rows[0];
+    if (
+      req.user.role !== "admin" &&
+      String(row.student_id) !== String(req.user.id)
+    ) {
+      return res
+        .status(403)
+        .json({ error: "Sem permissão para excluir este registro." });
+    }
+
+    await db.query("DELETE FROM workout_history WHERE id = $1", [history_id]);
+    res.json({ message: "Registro excluído do histórico!" });
+  } catch (error) {
+    console.error("Erro ao excluir registro do histórico:", error);
+    res.status(500).json({ error: "Erro no servidor." });
+  }
+}
+
 module.exports = {
   createWorkout,
   getWorkouts,
+  getWorkoutHistory,
   completeWorkout,
   updateWorkoutDay,
   deleteWorkout,
   updateWorkout,
+  deleteWorkoutHistory,
 };

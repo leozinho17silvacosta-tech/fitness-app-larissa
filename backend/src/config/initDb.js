@@ -69,6 +69,47 @@ async function createTables() {
       );
     `);
 
+    // 6. Cria a tabela workout_history caso não exista
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS workout_history (
+        id SERIAL PRIMARY KEY,
+        student_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        workout_id INTEGER,
+        day VARCHAR(50),
+        title VARCHAR(150) NOT NULL,
+        description TEXT,
+        exercises JSONB NOT NULL DEFAULT '[]'::jsonb,
+        completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // 7. Cria a tabela student_achievements caso não exista
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS student_achievements (
+        id SERIAL PRIMARY KEY,
+        student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        achievement_id VARCHAR(64) NOT NULL,
+        xp_awarded INTEGER NOT NULL DEFAULT 0,
+        claimed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(student_id, achievement_id)
+      );
+    `);
+
+    // 8. Cria a tabela progress_photos caso não exista
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS progress_photos (
+        id SERIAL PRIMARY KEY,
+        student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        weight DECIMAL(5, 1),
+        front_image TEXT,
+        side_image TEXT,
+        back_image TEXT,
+        notes TEXT,
+        recorded_date VARCHAR(20),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
     console.log("Tabelas e colunas verificadas/criadas com sucesso!");
   } catch (error) {
     console.error("Erro ao criar tabelas:", error);

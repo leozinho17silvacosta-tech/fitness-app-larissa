@@ -1,47 +1,49 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import api from "../services/api";
-import { Edit3, Check, X, Shield, Award, Upload, Trash2 } from "lucide-react";
-import toast, { Toaster } from "react-hot-toast";
+import {
+  Edit3,
+  Check,
+  X,
+  Shield,
+  Award,
+  Upload,
+  Trash2,
+  Loader2,
+  ShieldCheck,
+  AtSign,
+  Briefcase,
+} from "lucide-react";
+import toast from "react-hot-toast";
 
 export default function AdminProfile() {
   const [profile, setProfile] = useState({
     name: "",
     nickname: "",
     bio: "",
-    role_title: "",
+    role_title: "Administrador Master",
     specialties: "",
     avatar_url: "",
   });
 
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    if (typeof document === "undefined") return false;
+    return document.documentElement.classList.contains("dark");
+  });
   const [isHoveringAvatar, setIsHoveringAvatar] = useState(false);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [isHoveringCard, setIsHoveringCard] = useState(false);
 
-  const token = localStorage.getItem("@FitnessApp:token");
+  const token =
+    localStorage.getItem("token") || localStorage.getItem("@FitnessApp:token");
 
-  useEffect(() => {
-    fetchProfile();
-
-    setIsDarkMode(document.documentElement.classList.contains("dark"));
-
-    const observer = new MutationObserver(() => {
-      setIsDarkMode(document.documentElement.classList.contains("dark"));
-    });
-
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    return () => observer.disconnect();
-  }, []);
-
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.get("/api/auth/profile", {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       setProfile({
         name: res.data.name || "",
@@ -57,7 +59,25 @@ export default function AdminProfile() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const syncTheme = () => setIsDarkMode(root.classList.contains("dark"));
+    syncTheme();
+
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    return () => observer.disconnect();
+  }, []);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -70,7 +90,7 @@ export default function AdminProfile() {
     try {
       const response = await api.post("/api/upload", formData, {
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           "Content-Type": "multipart/form-data",
         },
       });
@@ -86,6 +106,8 @@ export default function AdminProfile() {
       console.error("Erro ao enviar imagem:", err);
       toast.dismiss(uploadToast);
       toast.error("Não foi possível enviar a imagem.");
+    } finally {
+      e.target.value = "";
     }
   };
 
@@ -97,21 +119,43 @@ export default function AdminProfile() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      setIsSaving(true);
       const res = await api.put("/api/auth/profile", profile, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       toast.success(res.data.message || "Atualizado com sucesso!");
       setIsEditing(false);
     } catch (err) {
       console.error("Erro ao salvar:", err);
       toast.error("Erro ao salvar alterações.");
+    } finally {
+      setIsSaving(false);
     }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMousePos({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    });
   };
 
   if (loading) {
     return (
-      <div className="text-center py-10 text-fg-muted animate-pulse">
-        Carregando perfil...
+      <div className="max-w-3xl mx-auto px-2 sm:px-4 py-12 flex flex-col items-center justify-center gap-3">
+        <Loader2
+          className={`w-7 h-7 animate-spin ${
+            isDarkMode ? "text-emerald-400" : "text-emerald-700"
+          }`}
+        />
+        <span
+          className={`font-['Orbitron',sans-serif] text-xs uppercase tracking-[0.18em] ${
+            isDarkMode ? "text-zinc-300" : "text-[#3a5246]"
+          }`}
+        >
+          Carregando perfil...
+        </span>
       </div>
     );
   }
@@ -123,254 +167,478 @@ export default function AdminProfile() {
         .filter(Boolean)
     : [];
 
-  return (
-    <div className="max-w-2xl mx-auto p-3 sm:p-4 md:p-6 space-y-6 w-full overflow-x-hidden">
-      <Toaster position="top-right" reverseOrder={false} />
+  const fieldBaseClass = `w-full border rounded-xl py-2.5 sm:py-3 px-3.5 text-sm transition-all duration-300 focus:outline-none backdrop-blur-sm ${
+    isDarkMode
+      ? "bg-black/55 text-white placeholder-zinc-500 border-emerald-900/80 focus:border-emerald-400 focus:shadow-[0_0_20px_rgba(74,222,128,0.18)]"
+      : "bg-white/90 text-[#0a1912] placeholder-zinc-400 border-emerald-300/90 focus:border-emerald-600 focus:shadow-[0_0_18px_rgba(16,185,129,0.16)]"
+  }`;
 
-      {/* Cartão Estilo Twitter/X */}
-      <div className="bg-surface border border-edge rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm relative">
-        {/* Banner Dinâmico baseado no Dark/Light Mode */}
-        <div className="h-32 sm:h-36 bg-surface-2 relative overflow-hidden">
-          <img
-            src={isDarkMode ? "/bannerlari-dark.png" : "/bannerlari-light.png"}
-            alt="Capa do Perfil"
-            className="w-full h-full object-cover transition-opacity duration-300"
+  const labelBaseClass = `flex items-center gap-1.5 text-[10px] sm:text-[11px] font-['Orbitron',sans-serif] font-bold uppercase tracking-[0.12em] ${
+    isDarkMode ? "text-emerald-300/90" : "text-emerald-800"
+  }`;
+
+  return (
+    <div className="max-w-3xl mx-auto px-1 sm:px-2 py-2 sm:py-4 space-y-5">
+      <div
+        onMouseMove={handleMouseMove}
+        onMouseEnter={() => setIsHoveringCard(true)}
+        onMouseLeave={() => setIsHoveringCard(false)}
+        className={`group relative rounded-2xl sm:rounded-3xl p-[1px] transition-all duration-500 ${
+          isDarkMode
+            ? "bg-gradient-to-b from-emerald-500/45 via-[#1f2e24]/80 to-black shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
+            : "bg-gradient-to-b from-emerald-400/70 via-emerald-200 to-white shadow-[0_18px_45px_rgba(16,185,129,0.16)]"
+        }`}
+      >
+        <div
+          style={{
+            background: isDarkMode
+              ? "linear-gradient(155deg, #1b2a20 0%, #101913 48%, #070908 100%)"
+              : "linear-gradient(155deg, #d1fae5 0%, #ecfdf5 48%, #f7fcfa 100%)",
+          }}
+          className="relative rounded-[15px] sm:rounded-[23px] overflow-hidden backdrop-blur-2xl"
+        >
+          {/* Spotlight */}
+          <div
+            className="pointer-events-none absolute -inset-px rounded-[15px] sm:rounded-[23px] transition-opacity duration-300 z-10"
+            style={{
+              opacity: isHoveringCard ? 1 : 0,
+              background: isDarkMode
+                ? `radial-gradient(480px circle at ${mousePos.x}px ${mousePos.y}px, rgba(74, 222, 128, 0.12), transparent 48%)`
+                : `radial-gradient(480px circle at ${mousePos.x}px ${mousePos.y}px, rgba(16, 185, 129, 0.16), transparent 48%)`,
+            }}
           />
 
-          <div className="absolute inset-0 bg-black/20" />
+          {/* Linha de Energia Superior */}
+          <div className="pointer-events-none absolute inset-x-10 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent z-20" />
 
-          {/* Botão de Edição na Borda */}
-          <button
-            onClick={() => setIsEditing(!isEditing)}
-            className="absolute top-3 right-3 sm:top-4 sm:right-4 bg-surface/90 hover:bg-surface text-fg-primary px-3 py-2 sm:p-2.5 rounded-full border border-edge backdrop-blur-md transition-all cursor-pointer shadow-md flex items-center gap-1.5 text-xs font-bold z-20"
-          >
-            {isEditing ? <X size={16} /> : <Edit3 size={16} />}
-            <span className="inline sm:inline">
-              {isEditing ? "Cancelar" : "Editar Perfil"}
-            </span>
-          </button>
-        </div>
+          {/* Banner Dinâmico */}
+          <div className="h-32 sm:h-44 relative overflow-hidden">
+            <img
+              src={
+                isDarkMode ? "/bannerlari-dark.png" : "/bannerlari-light.png"
+              }
+              alt="Capa do Perfil"
+              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+            />
 
-        {/* Conteúdo Principal */}
-        <div className="px-4 sm:px-6 pb-6 relative">
-          {/* Avatar na Borda com Hover e Ações */}
-          <div className="relative -mt-12 sm:-mt-14 mb-4 inline-block">
             <div
-              className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-4 border-surface bg-surface-2 shadow-lg flex items-center justify-center relative group cursor-pointer"
-              onMouseEnter={() => setIsHoveringAvatar(true)}
-              onMouseLeave={() => setIsHoveringAvatar(false)}
+              className={`absolute inset-0 ${
+                isDarkMode
+                  ? "bg-gradient-to-t from-[#131d16] via-black/25 to-black/20"
+                  : "bg-gradient-to-t from-[#d9f7e8] via-black/15 to-transparent"
+              }`}
+            />
+
+            {/* Badge de Administração */}
+            <div
+              className={`absolute top-3 left-3 sm:top-4 sm:left-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border backdrop-blur-md z-20 ${
+                isDarkMode
+                  ? "bg-black/55 border-emerald-400/35 text-emerald-300"
+                  : "bg-white/85 border-emerald-500/40 text-emerald-800"
+              }`}
             >
-              {profile.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt="Avatar"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="text-2xl sm:text-3xl font-black text-brand">
-                  {profile.name ? profile.name.charAt(0).toUpperCase() : "A"}
-                </span>
-              )}
-
-              {/* Overlay com Input File */}
-              <label
-                className={`absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center text-white transition-opacity duration-200 cursor-pointer rounded-full overflow-hidden ${
-                  isHoveringAvatar ? "opacity-100" : "opacity-0"
-                }`}
-              >
-                <Upload size={18} className="mb-1 text-brand" />
-                <span className="text-[9px] sm:text-[10px] font-bold text-center px-1">
-                  Alterar Foto
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
-              </label>
-
-              {/* Botão X para remover foto */}
-              {profile.avatar_url && isHoveringAvatar && (
-                <button
-                  type="button"
-                  onClick={handleRemoveAvatar}
-                  title="Remover foto"
-                  className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 bg-red-600 hover:bg-red-700 text-white p-1 rounded-full shadow-md z-30 transition-all cursor-pointer"
-                >
-                  <Trash2 size={12} />
-                </button>
-              )}
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-[0.18em]">
+                Administração
+              </span>
             </div>
+
+            {/* Botão Editar / Cancelar */}
+            <button
+              type="button"
+              onClick={() => setIsEditing(!isEditing)}
+              className={`absolute top-3 right-3 sm:top-4 sm:right-4 px-3.5 py-2 rounded-xl border backdrop-blur-md transition-all duration-300 cursor-pointer shadow-lg flex items-center gap-1.5 font-['Orbitron',sans-serif] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider z-20 active:scale-95 ${
+                isEditing
+                  ? "bg-rose-600/90 hover:bg-rose-500 border-rose-400/60 text-white"
+                  : isDarkMode
+                    ? "bg-black/65 hover:bg-emerald-950/90 border-emerald-400/40 text-emerald-200 hover:border-emerald-300"
+                    : "bg-white/90 hover:bg-emerald-600 border-emerald-400/60 text-emerald-900 hover:text-white"
+              }`}
+            >
+              {isEditing ? <X size={14} /> : <Edit3 size={14} />}
+              <span>{isEditing ? "Cancelar" : "Editar Perfil"}</span>
+            </button>
           </div>
 
-          {!isEditing ? (
-            /* MODO VISUALIZAÇÃO */
-            <div className="space-y-4">
-              <div>
-                {profile.nickname ? (
-                  <div className="flex flex-col">
-                    <h2 className="text-lg sm:text-xl font-black text-fg-primary leading-tight break-words">
-                      {profile.nickname}
-                    </h2>
-                    <span className="text-xs font-semibold text-fg-muted break-words">
-                      {profile.name}
-                    </span>
-                  </div>
-                ) : (
-                  <h2 className="text-lg sm:text-xl font-black text-fg-primary break-words">
-                    {profile.name}
-                  </h2>
-                )}
-              </div>
-
-              <p className="text-xs sm:text-sm text-fg-primary leading-relaxed bg-surface-2/50 p-3 sm:p-3.5 rounded-2xl border border-edge/50 break-words">
-                {profile.bio || "Nenhuma biografia informada."}
-              </p>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                {profile.role_title && (
-                  <div className="flex items-center gap-2.5 text-xs bg-surface-2 p-3 rounded-xl border border-edge">
-                    <Shield size={16} className="text-brand shrink-0" />
-                    <div className="min-w-0">
-                      <span className="text-fg-muted block text-[10px] uppercase font-bold">
-                        Cargo / Função
-                      </span>
-                      <span className="font-semibold text-fg-primary truncate block">
-                        {profile.role_title}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {specialtiesList.length > 0 && (
-                  <div className="flex items-start gap-2.5 text-xs bg-surface-2 p-3 rounded-xl border border-edge">
-                    <Award size={16} className="text-brand shrink-0 mt-0.5" />
-                    <div className="min-w-0 w-full">
-                      <span className="text-fg-muted block text-[10px] uppercase font-bold">
-                        Especialidades
-                      </span>
-                      <ul className="list-disc list-inside font-medium text-fg-primary space-y-0.5 mt-0.5 break-words">
-                        {specialtiesList.map((specialty, index) => (
-                          <li key={index}>{specialty}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            /* MODO EDIÇÃO */
-            <form onSubmit={handleSave} className="space-y-4 pt-2">
-              <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-fg-muted mb-2">
-                Editando Perfil de Administrador
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-fg-muted">
-                    Nome Real (Fixo do Login)
-                  </label>
-                  <input
-                    type="text"
-                    value={profile.name}
-                    disabled
-                    className="w-full p-3 bg-surface-2/50 border border-edge rounded-xl text-xs text-fg-muted cursor-not-allowed"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-fg-muted">
-                    Apelido em Destaque (Opcional)
-                  </label>
-                  <input
-                    type="text"
-                    value={profile.nickname}
-                    onChange={(e) =>
-                      setProfile({ ...profile, nickname: e.target.value })
-                    }
-                    placeholder="Ex: Coach Master"
-                    className="w-full p-3 bg-surface-2 border border-edge rounded-xl text-xs text-fg-primary focus:border-brand focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-fg-muted">
-                  Sobre Mim / Bio (Obrigatório)
-                </label>
-                <textarea
-                  rows={3}
-                  value={profile.bio}
-                  onChange={(e) =>
-                    setProfile({ ...profile, bio: e.target.value })
-                  }
-                  className="w-full p-3 bg-surface-2 border border-edge rounded-xl text-xs text-fg-primary focus:border-brand focus:outline-none resize-none"
-                  placeholder="Escreva algo sobre sua trajetória..."
+          {/* Conteúdo Principal */}
+          <div className="px-4 sm:px-7 pb-6 sm:pb-8 relative z-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 -mt-12 sm:-mt-16 mb-5">
+              <div className="relative inline-block w-fit">
+                <div
+                  className={`absolute -inset-1 rounded-full blur-[3px] transition-opacity duration-300 ${
+                    isDarkMode
+                      ? "bg-gradient-to-tr from-emerald-500 via-cyan-400 to-emerald-300 opacity-80"
+                      : "bg-gradient-to-tr from-emerald-600 via-teal-400 to-emerald-500 opacity-75"
+                  }`}
                 />
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-fg-muted">
-                    Cargo / Função (Obrigatório)
-                  </label>
-                  <select
-                    value={profile.role_title}
-                    onChange={(e) =>
-                      setProfile({ ...profile, role_title: e.target.value })
-                    }
-                    className="w-full p-3 bg-surface-2 border border-edge rounded-xl text-xs text-fg-primary focus:border-brand focus:outline-none"
+                <div
+                  className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 shadow-xl flex items-center justify-center group/avatar cursor-pointer ${
+                    isDarkMode
+                      ? "border-[#121a15] bg-[#1c2821]"
+                      : "border-[#ecfdf5] bg-[#d6e9e0]"
+                  }`}
+                  onMouseEnter={() => setIsHoveringAvatar(true)}
+                  onMouseLeave={() => setIsHoveringAvatar(false)}
+                >
+                  {profile.avatar_url ? (
+                    <img
+                      src={profile.avatar_url}
+                      alt="Avatar"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover/avatar:scale-105"
+                    />
+                  ) : (
+                    <span
+                      className={`font-['Orbitron',sans-serif] text-3xl sm:text-4xl font-black ${
+                        isDarkMode ? "text-emerald-300" : "text-emerald-800"
+                      }`}
+                    >
+                      {profile.name
+                        ? profile.name.charAt(0).toUpperCase()
+                        : "A"}
+                    </span>
+                  )}
+
+                  <label
+                    className={`absolute inset-0 bg-black/65 backdrop-blur-xs flex flex-col items-center justify-center text-white transition-opacity duration-200 cursor-pointer rounded-full ${
+                      isHoveringAvatar ? "opacity-100" : "opacity-0"
+                    }`}
                   >
-                    <option value="Administrador Master">
-                      Administrador Master
-                    </option>
-                    <option value="Personal Trainer Senior">
-                      Personal Trainer Senior
-                    </option>
-                    <option value="Gestor de Performance">
-                      Gestor de Performance
-                    </option>
-                    <option value="Coordenador Técnico">
-                      Coordenador Técnico
-                    </option>
-                  </select>
+                    <Upload size={18} className="mb-1 text-emerald-400" />
+                    <span className="text-[9px] font-['Orbitron',sans-serif] font-bold uppercase tracking-wider text-center px-2 leading-tight">
+                      Alterar Foto
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarUpload}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
 
+                {profile.avatar_url && isHoveringAvatar && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveAvatar}
+                    title="Remover foto"
+                    className="absolute top-0 right-0 bg-rose-600 hover:bg-rose-500 text-white p-1.5 rounded-full shadow-lg border-2 border-white/80 z-30 transition-all cursor-pointer active:scale-90"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                )}
+              </div>
+
+              {!isEditing && profile.role_title && (
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[10px] font-bold uppercase tracking-wider self-start sm:self-end ${
+                    isDarkMode
+                      ? "bg-emerald-500/15 border-emerald-400/35 text-emerald-300"
+                      : "bg-emerald-50 border-emerald-300 text-emerald-800"
+                  }`}
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>{profile.role_title}</span>
+                </span>
+              )}
+            </div>
+
+            {!isEditing ? (
+              /* MODO VISUALIZAÇÃO */
+              <div className="space-y-5">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-fg-muted">
-                    Especialidades (Opcional - separadas por vírgula)
-                  </label>
-                  <input
-                    type="text"
-                    value={profile.specialties}
+                  {profile.nickname ? (
+                    <>
+                      <h2
+                        className={`font-['Orbitron',sans-serif] text-xl sm:text-2xl font-extrabold uppercase tracking-[0.04em] leading-tight break-words ${
+                          isDarkMode
+                            ? "text-white drop-shadow-[0_0_12px_rgba(74,222,128,0.2)]"
+                            : "text-[#0a1912]"
+                        }`}
+                      >
+                        {profile.nickname}
+                      </h2>
+                      <p
+                        className={`inline-flex items-center gap-1 text-xs sm:text-sm font-medium break-words ${
+                          isDarkMode
+                            ? "text-emerald-300/90"
+                            : "text-emerald-800"
+                        }`}
+                      >
+                        <AtSign className="w-3.5 h-3.5" />
+                        <span>{profile.name}</span>
+                      </p>
+                    </>
+                  ) : (
+                    <h2
+                      className={`font-['Orbitron',sans-serif] text-xl sm:text-2xl font-extrabold uppercase tracking-[0.04em] break-words ${
+                        isDarkMode
+                          ? "text-white drop-shadow-[0_0_12px_rgba(74,222,128,0.2)]"
+                          : "text-[#0a1912]"
+                      }`}
+                    >
+                      {profile.name}
+                    </h2>
+                  )}
+                </div>
+
+                {/* Bio */}
+                <div
+                  className={`relative rounded-2xl border p-4 sm:p-5 overflow-hidden ${
+                    isDarkMode
+                      ? "bg-black/45 border-emerald-900/75"
+                      : "bg-white/85 border-emerald-200/90 shadow-xs"
+                  }`}
+                >
+                  <span
+                    className={`block text-[10px] font-['Orbitron',sans-serif] font-bold uppercase tracking-[0.14em] mb-1.5 ${
+                      isDarkMode ? "text-emerald-400" : "text-emerald-700"
+                    }`}
+                  >
+                    Sobre Mim
+                  </span>
+                  <p
+                    className={`text-xs sm:text-sm leading-relaxed break-words ${
+                      isDarkMode ? "text-zinc-200" : "text-[#1d3128]"
+                    }`}
+                  >
+                    {profile.bio || "Nenhuma biografia informada."}
+                  </p>
+                </div>
+
+                {/* Cargo & Especialidades */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                  {profile.role_title && (
+                    <div
+                      className={`rounded-2xl border p-4 flex items-start gap-3 transition-all duration-300 ${
+                        isDarkMode
+                          ? "bg-black/45 border-emerald-900/75 hover:border-emerald-500/60"
+                          : "bg-white/85 border-emerald-200/90 hover:border-emerald-400 shadow-xs"
+                      }`}
+                    >
+                      <span
+                        className={`p-2.5 rounded-xl border shrink-0 ${
+                          isDarkMode
+                            ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
+                            : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700"
+                        }`}
+                      >
+                        <Shield size={18} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span
+                          className={`block text-[10px] font-mono font-bold uppercase tracking-[0.18em] mb-1.5 ${
+                            isDarkMode ? "text-zinc-400" : "text-[#3a5246]"
+                          }`}
+                        >
+                          Cargo / Função
+                        </span>
+                        <span
+                          className={`font-['Orbitron',sans-serif] text-[11px] font-bold uppercase tracking-wider block truncate ${
+                            isDarkMode ? "text-white" : "text-[#0a1912]"
+                          }`}
+                        >
+                          {profile.role_title}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {specialtiesList.length > 0 && (
+                    <div
+                      className={`rounded-2xl border p-4 flex items-start gap-3 transition-all duration-300 ${
+                        isDarkMode
+                          ? "bg-black/45 border-emerald-900/75 hover:border-emerald-500/60"
+                          : "bg-white/85 border-emerald-200/90 hover:border-emerald-400 shadow-xs"
+                      }`}
+                    >
+                      <span
+                        className={`p-2.5 rounded-xl border shrink-0 ${
+                          isDarkMode
+                            ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
+                            : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700"
+                        }`}
+                      >
+                        <Award size={18} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span
+                          className={`block text-[10px] font-mono font-bold uppercase tracking-[0.18em] mb-2 ${
+                            isDarkMode ? "text-zinc-400" : "text-[#3a5246]"
+                          }`}
+                        >
+                          Especialidades
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {specialtiesList.map((specialty, index) => (
+                            <span
+                              key={index}
+                              className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${
+                                isDarkMode
+                                  ? "bg-emerald-950/80 border-emerald-500/35 text-emerald-200"
+                                  : "bg-emerald-50 border-emerald-300/80 text-emerald-800"
+                              }`}
+                            >
+                              {specialty}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* MODO EDIÇÃO */
+              <form
+                onSubmit={handleSave}
+                className="space-y-4 sm:space-y-5 pt-1"
+              >
+                <div
+                  className={`flex items-center gap-2 pb-3 border-b ${
+                    isDarkMode
+                      ? "border-emerald-900/70"
+                      : "border-emerald-200/90"
+                  }`}
+                >
+                  <Briefcase
+                    className={`w-4 h-4 ${
+                      isDarkMode ? "text-emerald-400" : "text-emerald-700"
+                    }`}
+                  />
+                  <h3
+                    className={`font-['Orbitron',sans-serif] text-xs sm:text-sm font-bold uppercase tracking-[0.12em] ${
+                      isDarkMode ? "text-white" : "text-[#0a1912]"
+                    }`}
+                  >
+                    Configurações do Perfil Admin
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                  <div className="space-y-1.5">
+                    <label className={labelBaseClass}>
+                      Nome Real (Fixo do Login)
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.name}
+                      disabled
+                      className={`w-full border rounded-xl py-2.5 sm:py-3 px-3.5 text-sm cursor-not-allowed opacity-70 ${
+                        isDarkMode
+                          ? "bg-black/30 border-emerald-950 text-zinc-400"
+                          : "bg-[#d6e9e0]/60 border-emerald-200 text-[#3a5246]"
+                      }`}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className={labelBaseClass}>
+                      Apelido em Destaque (Opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.nickname}
+                      onChange={(e) =>
+                        setProfile({ ...profile, nickname: e.target.value })
+                      }
+                      placeholder="Ex: Coach Master"
+                      className={fieldBaseClass}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className={labelBaseClass}>Sobre Mim / Bio</label>
+                  <textarea
+                    rows={3}
+                    value={profile.bio}
                     onChange={(e) =>
-                      setProfile({ ...profile, specialties: e.target.value })
+                      setProfile({ ...profile, bio: e.target.value })
                     }
-                    placeholder="Musculação, Nutrição, Biomecânica"
-                    className="w-full p-3 bg-surface-2 border border-edge rounded-xl text-xs text-fg-primary focus:border-brand focus:outline-none"
+                    className={`${fieldBaseClass} resize-none`}
+                    placeholder="Escreva algo sobre sua trajetória e metodologia..."
                   />
                 </div>
-              </div>
 
-              <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                <button
-                  type="submit"
-                  className="flex-1 bg-brand hover:opacity-90 text-white font-bold py-3 rounded-xl text-xs transition-all cursor-pointer flex items-center justify-center gap-2 order-1 sm:order-none"
-                >
-                  <Check size={16} /> Salvar Alterações
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="px-4 py-3 bg-surface-2 hover:bg-surface border border-edge text-fg-primary font-bold rounded-xl text-xs transition-all cursor-pointer order-2 sm:order-none"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </form>
-          )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                  <div className="space-y-1.5">
+                    <label className={labelBaseClass}>Cargo / Função</label>
+                    <select
+                      value={profile.role_title}
+                      onChange={(e) =>
+                        setProfile({ ...profile, role_title: e.target.value })
+                      }
+                      className={`${fieldBaseClass} cursor-pointer`}
+                    >
+                      <option value="Administrador Master">
+                        Administrador Master
+                      </option>
+                      <option value="Personal Trainer Senior">
+                        Personal Trainer Senior
+                      </option>
+                      <option value="Gestor de Performance">
+                        Gestor de Performance
+                      </option>
+                      <option value="Coordenador Técnico">
+                        Coordenador Técnico
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className={labelBaseClass}>
+                      Especialidades (separadas por vírgula)
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.specialties}
+                      onChange={(e) =>
+                        setProfile({ ...profile, specialties: e.target.value })
+                      }
+                      placeholder="Musculação, Nutrição, Biomecânica"
+                      className={fieldBaseClass}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="group/btn relative w-full sm:flex-1 overflow-hidden rounded-xl py-3 sm:py-3.5 px-5 font-['Orbitron',sans-serif] font-bold tracking-[0.12em] text-xs uppercase text-white bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-700 hover:from-emerald-500 hover:via-teal-400 hover:to-emerald-600 shadow-[0_0_22px_rgba(16,185,129,0.3)] hover:shadow-[0_0_30px_rgba(16,185,129,0.5)] transition-all duration-300 disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99]"
+                  >
+                    <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover/btn:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+                    <span className="relative flex items-center gap-2">
+                      {isSaving ? (
+                        <>
+                          <Loader2 size={15} className="animate-spin" />
+                          <span>Salvando...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check size={15} />
+                          <span>Salvar Alterações</span>
+                        </>
+                      )}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(false)}
+                    className={`w-full sm:w-auto px-5 py-3 sm:py-3.5 border rounded-xl font-['Orbitron',sans-serif] font-bold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                      isDarkMode
+                        ? "bg-black/45 border-emerald-900/80 text-zinc-200 hover:border-emerald-500/60"
+                        : "bg-white/85 border-emerald-300 text-[#0a1912] hover:border-emerald-600"
+                    }`}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </div>

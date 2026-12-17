@@ -11,6 +11,8 @@ const exerciseRoutes = require("./routes/exerciseRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const routineRoutes = require("./routes/routineRoutes");
+const gamificationRoutes = require("./routes/gamificationRoutes");
+const evolutionRoutes = require("./routes/evolutionRoutes");
 
 const { upload } = require("./config/cloudinary");
 const db = require("./config/db");
@@ -33,6 +35,8 @@ app.use("/api/exercises", exerciseRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/routines", routineRoutes);
+app.use("/api/gamification", gamificationRoutes);
+app.use("/api/evolution", evolutionRoutes);
 
 app.use("/api/upload", upload.single("media"), (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Nenhum arquivo." });

@@ -2,31 +2,31 @@
 @import url("https://fonts.googleapis.com/css2?family=Chewy&display=swap");
 
 @layer base {
-  /* ── Light mode (default) ── */
+  /* ── Light mode (com mais vivacidade e contraste de leitura) ── */
   :root {
-    --bg-app: 248 250 252; /* Slate 50 */
-    --bg-surface: 255 255 255; /* Branco */
-    --bg-surface-2: 241 245 249; /* Slate 100 */
-    --fg-primary: 15 23 42; /* Slate 900 */
-    --fg-muted: 100 116 139; /* Slate 500 */
-    --edge: 226 232 240; /* Slate 200 */
+    --bg-app: 232 243 238;      /* #e8f3ee — Verde-menta suave, sem estourar o branco */
+    --bg-surface: 247 252 250;  /* #f7fcfa — Superfície clara com presença */
+    --bg-surface-2: 214 233 224;/* #d6e9e0 — Camada secundária para inputs/pills */
+    --fg-primary: 10 25 18;     /* #0a1912 — Texto principal bem nítido */
+    --fg-muted: 58 82 70;       /* #3a5246 — Texto secundário legível e vivo */
+    --edge: 163 199 182;        /* #a3c7b6 — Borda definida para delimitar cards */
 
-    /* Verde Militar / Esmeralda para o Light */
-    --brand: 16 185 129; /* Esmeralda */
-    --brand-hover: 5 150 105;
+    /* Verde Esmeralda / Militar Vibrante para o Light */
+    --brand: 5 150 105;         /* #059669 — Emerald 600 */
+    --brand-hover: 4 120 87;    /* #047857 — Emerald 700 */
   }
 
   /* ── Dark mode ── */
   .dark {
-    --bg-app: 10 15 13; /* #0a0f0d (Preto militar) */
-    --bg-surface: 18 26 21; /* #121a15 */
-    --bg-surface-2: 28 40 33; /* #1c2821 */
-    --fg-primary: 244 244 245; /* Zinc 100 */
-    --fg-muted: 138 154 134; /* #8a9a86 */
-    --edge: 39 56 47; /* #27382f */
+    --bg-app: 10 15 13;         /* #0a0f0d (Preto militar) */
+    --bg-surface: 18 26 21;     /* #121a15 */
+    --bg-surface-2: 28 40 33;   /* #1c2821 */
+    --fg-primary: 244 244 245;  /* Zinc 100 */
+    --fg-muted: 138 154 134;    /* #8a9a86 */
+    --edge: 39 56 47;           /* #27382f */
 
     /* Verde Militar Clássico para o Dark */
-    --brand: 85 107 47; /* #556b2f (Olive Drab) */
+    --brand: 85 107 47;         /* #556b2f (Olive Drab) */
     --brand-hover: 107 142 35;
   }
 
@@ -50,20 +50,20 @@
   *,
   ::before,
   ::after {
-    border-color: rgb(var(--edge) / 0.2);
+    border-color: rgb(var(--edge) / 0.35);
   }
 
   /* Barras de rolagem finas */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgb(var(--edge) / 0.3) transparent;
+    scrollbar-color: rgb(var(--edge) / 0.45) transparent;
   }
   *::-webkit-scrollbar {
     width: 4px;
     height: 4px;
   }
   *::-webkit-scrollbar-thumb {
-    background: rgb(var(--edge) / 0.3);
+    background: rgb(var(--edge) / 0.45);
     border-radius: 2px;
   }
 }
